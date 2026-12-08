@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String?  @unique
+  phone         String?  @unique
+  passwordHash  String?
+  fullName      String
+  role          String   @default("FAMILY_HEAD")
+  status        String   @default("PENDING")
+  createdAt     DateTime @default(now())
+  areaAdmins    AreaAdminAssignment[]
+  createdFamilies Family[] @relation("CreatedFamilies")
+  reviewedReviews RegistrationReview[] @relation("ReviewedBy")
+  auditLogs     AuditLog[]
+}
+
+model Area {
+  id          Int      @id @default(autoincrement())
+  areaName    String
+  city        String
+  state       String
+  pinCode     String?
+  createdAt   DateTime @default(now())
+  families    Family[]
+  admins      AreaAdminAssignment[]
+}
+
+model AreaAdminAssignment {
+  id      Int   @id @default(autoincrement())
+  userId  Int
+  areaId  Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  area    Area  @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, areaId])
+}
+
+model Family {
+  id               Int      @id @default(autoincrement())
+  familyCode       String   @unique
+  familyName       String
+  headPersonId     Int?     @unique
+  areaId           Int
+  address          String
+  registrationStatus String  @default("PENDING")
+  createdById      Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  archived         Boolean  @default(false)
+
+  headPerson       Person? @relation("FamilyHead", fields: [headPersonId], references: [id])
+  area             Area @relation(fields: [areaId], references: [id])
+  createdBy        User? @relation("CreatedFamilies", fields: [createdById], references: [id])
+  persons          Person[] @relation("FamilyPersons")
+  reviews          RegistrationReview[]
+}
+
+model Person {
+  id                    Int      @id @default(autoincrement())
+  familyId              Int
+  fullName              String
+  relationshipToHead    String
+  gender                String?
+  dateOfBirth           DateTime?
+  phone                 String?
+  email                 String?
+  occupationStatus      String?
+  occupationDescription String?
+  companyName           String?
+  sameResidentialAddress Boolean? @default(true)
+  education             String?
+  maritalStatus         String?
+  createdAt             DateTime @default(now())
+
+  family                Family @relation("FamilyPersons", fields: [familyId], references: [id], onDelete: Cascade)
+  headOfFamily          Family? @relation("FamilyHead")
+  professions           PersonProfession[]
+  privacy               PrivacyPreference?
+}
+
+model Profession {
+  id            Int      @id @default(autoincrement())
+  professionName String  @unique
+  category      String?
+  createdAt     DateTime @default(now())
+  personLinks   PersonProfession[]
+}
+
+model PersonProfession {
+  id             Int       @id @default(autoincrement())
+  personId       Int
+  professionId   Int
+  specialization String?
+
+  person         Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  profession     Profession @relation(fields: [professionId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, professionId, specialization])
+}
+
+model PrivacyPreference {
+  id                 Int      @id @default(autoincrement())
+  personId           Int      @unique
+  directoryOptIn     Boolean  @default(false)
+  contactVisibility  Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+
+  person             Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+}
+
+model RegistrationReview {
+  id          Int      @id @default(autoincrement())
+  familyId    Int
+  reviewedById Int?
+  decision    String
+  reason      String?
+  reviewedAt  DateTime @default(now())
+
+  family      Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reviewedBy  User? @relation("ReviewedBy", fields: [reviewedById], references: [id])
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorUserId Int?
+  action      String
+  entityType  String
+  entityId    Int
+  details     String?
+  timestamp   DateTime @default(now())
+
+  actor       User? @relation(fields: [actorUserId], references: [id])
+}
